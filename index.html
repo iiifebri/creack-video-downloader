@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creack Video Downloader</title>
+<meta name="description" content="Tempel link video, cek platformnya, lihat preview, lalu buka atau unduh file video langsung.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0e14; --card: #151a24; --card2: #1b2230; --line: #262f42;
+    --text: #eef2f8; --muted: #9aa7bd; --accent: #7c5cff; --accent2: #00c2a8;
+    --danger: #ff6b6b; --radius: 16px;
+  }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(900px 500px at 50% -10%, #1d2440 0%, var(--bg) 60%);
+    color: var(--text); min-height: 100vh; padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  header { text-align: center; margin: 24px 0 28px; }
+  header h1 { font-size: clamp(26px, 6vw, 38px); font-weight: 800; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent2); }
+  header p { color: var(--muted); margin-top: 8px; font-size: 15px; line-height: 1.5; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+  textarea, input[type="url"] {
+    width: 100%; background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+    color: var(--text); font-size: 16px; padding: 14px; outline: none; resize: vertical;
+  }
+  textarea:focus, input[type="url"]:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  button, .btn {
+    appearance: none; border: 0; cursor: pointer; text-decoration: none; text-align: center;
+    font-size: 15px; font-weight: 700; border-radius: 12px; padding: 14px 18px; color: #fff;
+    background: var(--accent); transition: filter .15s ease, transform .05s ease; display: inline-block;
+  }
+  button:active, .btn:active { transform: scale(0.98); }
+  button:hover, .btn:hover { filter: brightness(1.12); }
+  .btn-main { flex: 1 1 180px; background: linear-gradient(135deg, var(--accent), #5a3df0); font-size: 16px; }
+  .btn-ghost { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+  .btn-green { background: linear-gradient(135deg, var(--accent2), #00957f); }
+  .btn-block { width: 100%; margin-top: 10px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; line-height: 1.5; }
+  .error { display: none; margin-top: 14px; background: rgba(255,107,107,.12); border: 1px solid rgba(255,107,107,.45);
+    color: #ffb3b3; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+  .result { display: none; margin-top: 18px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 999px; background: rgba(124,92,255,.18); color: #c4b5ff; border: 1px solid rgba(124,92,255,.5); }
+  .thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; margin-top: 14px; background: #000; display: none; }
+  .title { font-size: 18px; font-weight: 750; line-height: 1.4; margin-top: 14px; word-break: break-word; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 6px; word-break: break-all; line-height: 1.5; }
+  .note { margin-top: 16px; background: rgba(0,194,168,.09); border: 1px solid rgba(0,194,168,.35);
+    border-radius: 12px; padding: 14px; font-size: 14px; line-height: 1.65; }
+  .note strong { color: var(--accent2); }
+  .note ul { margin: 8px 0 0 18px; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 18px; }
+  section.history { margin-top: 26px; }
+  .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .history-head h2 { font-size: 16px; }
+  .history-head button { padding: 8px 12px; font-size: 13px; }
+  .history-item { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; color: var(--text); font-weight: 500; }
+  .history-item .plat { flex: 0 0 auto; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--accent2); }
+  .history-item .url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 36px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Creack <span>Video Downloader</span></h1>
+    <p>Tempel link video, kami deteksi platformnya dan tampilkan preview kalau bisa. File video langsung bisa diunduh dari sini. Untuk YouTube, TikTok, dan kawan kawan, ada penjelasan jujurnya di bawah hasil.</p>
+  </header>
+
+  <div class="card">
+    <label for="urlInput">Link video</label>
+    <input type="url" id="urlInput" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row">
+      <button class="btn-main" id="checkBtn" type="button">Cek Link</button>
+      <button class="btn-ghost" id="pasteBtn" type="button">Tempel dari Clipboard</button>
+    </div>
+    <p class="hint">Didukung: YouTube, TikTok, Instagram, X / Twitter, Facebook, Vimeo, dan file langsung .mp4, .webm, .mov.</p>
+    <div class="error" id="errorBox" role="alert"></div>
+
+    <div class="result" id="resultBox">
+      <span class="badge" id="platformBadge"></span>
+      <img class="thumb" id="thumbImg" alt="Thumbnail video">
+      <div class="title" id="videoTitle"></div>
+      <div class="meta" id="videoMeta"></div>
+      <div id="actionBox"></div>
+      <div class="note" id="noteBox"></div>
+      <div class="status" id="statusBox"></div>
+    </div>
+  </div>
+
+  <section class="history">
+    <div class="history-head">
+      <h2>Riwayat Terakhir</h2>
+      <button class="btn-ghost" id="clearHistoryBtn" type="button">Hapus Riwayat</button>
+    </div>
+    <div id="historyList"></div>
+  </section>
+
+  <footer>
+    Halaman statis tanpa server dan tanpa pelacakan. Riwayat hanya tersimpan di browser kamu.<br>
+    Gunakan hanya untuk video milikmu sendiri atau yang kamu punya izin untuk mengunduhnya.
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- Platform detection (pure, testable) ---------- */
+function detectPlatform(raw) {
+  if (typeof raw !== "string") return null;
+  var text = raw.trim();
+  if (!text) return null;
+  if (!/^https?:\/\//i.test(text)) text = "https://" + text;
+  var u;
+  try { u = new URL(text); } catch (e) { return null; }
+  var host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+  var path = u.pathname || "/";
+
+  // Direct video file (check first, any host)
+  var fileMatch = path.match(/\.(mp4|webm|mov|m4v)$/i);
+  if (fileMatch) {
+    var name = decodeURIComponent(path.split("/").pop() || "video." + fileMatch[1].toLowerCase());
+    return { platform: "direct", label: "File Langsung", kind: fileMatch[1].toLowerCase(), id: null, filename: name, url: u.href };
+  }
+
+  if (host === "youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com") {
+    var vid = u.searchParams.get("v");
+    var m = path.match(/^\/(shorts|live|embed|v)\/([\w-]{6,})/);
+    if (m) return { platform: "youtube", label: "YouTube", kind: m[1], id: m[2], url: u.href };
+    if (vid) return { platform: "youtube", label: "YouTube", kind: "watch", id: vid, url: u.href };
+    return { platform: "youtube", label: "YouTube", kind: "page", id: null, url: u.href };
+  }
+  if (host === "youtu.be") {
+    var seg = path.split("/").filter(Boolean)[0] || null;
+    return { platform: "youtube", label: "YouTube", kind: "shortlink", id: seg, url: u.href };
+  }
+  if (host === "tiktok.com" || host.endsWith(".tiktok.com")) {
+    var tm = path.match(/\/video\/(\d+)/);
+    return { platform: "tiktok", label: "TikTok", kind: tm ? "video" : "page", id: tm ? tm[1] : null, url: u.href };
+  }
+  if (host === "instagram.com" || host.endsWith(".instagram.com")) {
+    var im = path.match(/^\/(reel|reels|p|tv)\/([\w-]+)/);
+    return { platform: "instagram", label: "Instagram", kind: im ? im[1] : "page", id: im ? im[2] : null, url: u.href };
+  }
+  if (host === "x.com" || host === "twitter.com" || host.endsWith(".twitter.com")) {
+    var xm = path.match(/\/status\/(\d+)/);
+    return { platform: "x", label: "X / Twitter", kind: xm ? "status" : "page", id: xm ? xm[1] : null, url: u.href };
+  }
+  if (host === "facebook.com" || host === "fb.watch" || host.endsWith(".facebook.com")) {
+    var fm = path.match(/\/(videos|reel|watch)\/?(\d+)?/);
+    var fv = u.searchParams.get("v");
+    return { platform: "facebook", label: "Facebook", kind: fm ? fm[1] : "page", id: fv || (fm && fm[2]) || null, url: u.href };
+  }
+  if (host === "vimeo.com" || host.endsWith(".vimeo.com")) {
+    var vm = path.match(/\/(\d+)/);
+    return { platform: "vimeo", label: "Vimeo", kind: vm ? "video" : "page", id: vm ? vm[1] : null, url: u.href };
+  }
+  return { platform: "unknown", label: "Link Lain", kind: "page", id: null, url: u.href };
+}
+
+var PLATFORM_NOTES = {
+  youtube: "YouTube tidak mengizinkan halaman web biasa mengambil file videonya langsung. Browser diblokir aturan CORS dan aturan platform, jadi tombol unduh langsung dari sini tidak akan pernah benar benar bekerja tanpa server perantara. Cara yang sah: pakai tombol Download di aplikasi YouTube (Premium) untuk nonton offline, atau fitur unduh di YouTube Studio kalau ini video milikmu sendiri.",
+  tiktok: "TikTok tidak mengizinkan halaman web biasa mengambil file videonya langsung. Browser diblokir aturan CORS dan aturan platform, jadi tombol unduh langsung dari sini tidak akan pernah benar benar bekerja tanpa server perantara. Cara yang sah: buka videonya di aplikasi TikTok, ketuk tombol Bagikan, lalu pilih Simpan video kalau kreator mengizinkannya.",
+  instagram: "Instagram tidak mengizinkan halaman web biasa mengambil file videonya langsung. Browser diblokir aturan CORS dan aturan platform, jadi tombol unduh langsung dari sini tidak akan pernah benar benar bekerja tanpa server perantara. Cara yang sah: simpan ke koleksi di aplikasi Instagram, atau unduh lewat Pusat Akun Meta kalau ini konten milikmu sendiri.",
+  x: "X tidak mengizinkan halaman web biasa mengambil file videonya langsung. Browser diblokir aturan CORS dan aturan platform, jadi tombol unduh langsung dari sini tidak akan pernah benar benar bekerja tanpa server perantara. Cara yang sah: simpan postingannya lewat tombol bookmark di aplikasi X, atau minta file aslinya ke pemilik video.",
+  facebook: "Facebook tidak mengizinkan halaman web biasa mengambil file videonya langsung. Browser diblokir aturan CORS dan aturan platform, jadi tombol unduh langsung dari sini tidak akan pernah benar benar bekerja tanpa server perantara. Cara yang sah: simpan video lewat menu Simpan di Facebook, atau unduh dari Meta Business Suite kalau ini video milikmu sendiri.",
+  vimeo: "Vimeo hanya mengizinkan unduhan kalau pemilik video mengaktifkannya. Halaman web biasa juga diblokir aturan CORS untuk mengambil file-nya langsung. Cara yang sah: buka videonya di Vimeo dan cari tombol Download di bawah player kalau tersedia, atau minta izin dan file asli ke pemilik video.",
+  unknown: "Link ini bukan platform yang kami kenal dan bukan file video langsung (.mp4, .webm, .mov), jadi tidak ada yang bisa diunduh dari sini. Kamu tetap bisa membukanya di tab baru atau menyalin linknya."
+};
+
+/* ---------- Browser UI ---------- */
+if (typeof document !== "undefined") {
+  var HISTORY_KEY = "creack-video-downloader-history";
+  var input = document.getElementById("urlInput");
+  var errorBox = document.getElementById("errorBox");
+  var resultBox = document.getElementById("resultBox");
+  var badge = document.getElementById("platformBadge");
+  var thumb = document.getElementById("thumbImg");
+  var titleEl = document.getElementById("videoTitle");
+  var metaEl = document.getElementById("videoMeta");
+  var actionBox = document.getElementById("actionBox");
+  var noteBox = document.getElementById("noteBox");
+  var statusBox = document.getElementById("statusBox");
+
+  function setStatus(msg) { statusBox.textContent = msg || ""; }
+  function showError(msg) { errorBox.textContent = msg; errorBox.style.display = "block"; }
+  function hideError() { errorBox.style.display = "none"; }
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (e) { return []; }
+  }
+  function saveHistory(url, label) {
+    var items = loadHistory().filter(function (i) { return i.url !== url; });
+    items.unshift({ url: url, label: label, at: Date.now() });
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 10))); } catch (e) {}
+    renderHistory();
+  }
+  function renderHistory() {
+    var list = document.getElementById("historyList");
+    var items = loadHistory();
+    list.innerHTML = "";
+    if (!items.length) {
+      var p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "Belum ada riwayat. Link yang kamu cek akan muncul di sini.";
+      list.appendChild(p);
+      return;
+    }
+    items.forEach(function (item) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "history-item";
+      var plat = document.createElement("span"); plat.className = "plat"; plat.textContent = item.label;
+      var url = document.createElement("span"); url.className = "url"; url.textContent = item.url;
+      b.appendChild(plat); b.appendChild(url);
+      b.addEventListener("click", function () { input.value = item.url; check(); });
+      list.appendChild(b);
+    });
+  }
+
+  function makeButton(text, className, onClick) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = className; b.textContent = text;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  function makeLink(text, className, href) {
+    var a = document.createElement("a");
+    a.className = className; a.textContent = text; a.href = href;
+    a.target = "_blank"; a.rel = "noopener noreferrer";
+    return a;
+  }
+
+  function copyLink(url) {
+    function done() { setStatus("Link tersalin ke clipboard."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+    } else { fallbackCopy(url); done(); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function downloadDirect(info) {
+    setStatus("Mencoba mengunduh file...");
+    fetch(info.url, { mode: "cors" }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      var objUrl = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = objUrl; a.download = info.filename || "video.mp4";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(objUrl); }, 4000);
+      setStatus("Unduhan dimulai. Cek folder unduhan kamu.");
+    }).catch(function () {
+      setStatus("Server file ini memblokir unduhan langsung dari browser (CORS). File dibuka di tab baru, lalu simpan manual: klik kanan pada video dan pilih Simpan video sebagai, atau tekan lama di HP.");
+      window.open(info.url, "_blank", "noopener");
+    });
+  }
+
+  function fetchPreview(info) {
+    thumb.style.display = "none";
+    thumb.removeAttribute("src");
+    if (info.platform === "youtube" && info.id) {
+      thumb.src = "https://i.ytimg.com/vi/" + encodeURIComponent(info.id) + "/hqdefault.jpg";
+      thumb.style.display = "block";
+      thumb.onerror = function () { thumb.style.display = "none"; };
+      fetch("https://www.youtube.com/oembed?url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + info.id) + "&format=json")
+        .then(function (r) { if (!r.ok) throw new Error("oembed"); return r.json(); })
+        .then(function (data) {
+          if (data.title) titleEl.textContent = data.title;
+          if (data.author_name) metaEl.textContent = "Channel: " + data.author_name + "  |  " + info.url;
+        })
+        .catch(function () { /* preview judul gagal, thumbnail tetap tampil */ });
+    } else if (info.platform === "vimeo" && info.id) {
+      fetch("https://vimeo.com/api/oembed.json?url=" + encodeURIComponent(info.url))
+        .then(function (r) { if (!r.ok) throw new Error("oembed"); return r.json(); })
+        .then(function (data) {
+          if (data.title) titleEl.textContent = data.title;
+          if (data.author_name) metaEl.textContent = "Oleh: " + data.author_name + "  |  " + info.url;
+          if (data.thumbnail_url) { thumb.src = data.thumbnail_url; thumb.style.display = "block"; }
+        })
+        .catch(function () { /* abaikan, fallback teks saja */ });
+    }
+  }
+
+  function check() {
+    hideError(); setStatus("");
+    var raw = input.value.trim();
+    if (!raw) { showError("Tempel link videonya dulu ya."); resultBox.style.display = "none"; return; }
+    var info = detectPlatform(raw);
+    if (!info) { showError("Link itu tidak terbaca sebagai URL yang valid. Cek lagi lalu coba sekali lagi."); resultBox.style.display = "none"; return; }
+
+    badge.textContent = info.label + (info.kind && info.kind !== "page" ? " / " + info.kind : "");
+    titleEl.textContent = info.platform === "direct" ? info.filename : "Video " + info.label;
+    metaEl.textContent = info.url;
+    actionBox.innerHTML = "";
+
+    if (info.platform === "direct") {
+      actionBox.appendChild(makeButton("Unduh File Video", "btn-green btn-block", function () { downloadDirect(info); }));
+      noteBox.innerHTML = "<strong>Ini file video langsung.</strong> Tombol di atas mengunduh file aslinya. Kalau server file memblokir unduhan dari browser, file akan dibuka di tab baru dan kamu bisa menyimpannya manual dari sana.";
+    } else {
+      actionBox.appendChild(makeLink("Buka Video di " + info.label, "btn btn-block", info.url));
+      noteBox.innerHTML = "<strong>Kenapa tidak bisa unduh langsung dari sini?</strong><br>" + (PLATFORM_NOTES[info.platform] || PLATFORM_NOTES.unknown);
+    }
+    var row = document.createElement("div"); row.className = "row";
+    row.appendChild(makeButton("Salin Link", "btn-ghost", function () { copyLink(info.url); }));
+    if (info.platform !== "direct") {
+      row.appendChild(makeLink("Buka di Tab Baru", "btn btn-ghost", info.url));
+    }
+    actionBox.appendChild(row);
+
+    resultBox.style.display = "block";
+    fetchPreview(info);
+    saveHistory(info.url, info.label);
+  }
+
+  document.getElementById("checkBtn").addEventListener("click", check);
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") check(); });
+  document.getElementById("pasteBtn").addEventListener("click", function () {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      showError("Browser ini tidak mengizinkan baca clipboard. Tempel manual pakai tekan lama lalu Tempel, atau Ctrl+V.");
+      return;
+    }
+    navigator.clipboard.readText().then(function (text) {
+      if (text && text.trim()) { input.value = text.trim(); hideError(); check(); }
+      else showError("Clipboard kosong. Salin link videonya dulu ya.");
+    }).catch(function () {
+      showError("Izin clipboard ditolak. Tempel manual pakai tekan lama lalu Tempel, atau Ctrl+V.");
+    });
+  });
+  document.getElementById("clearHistoryBtn").addEventListener("click", function () {
+    try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+    renderHistory();
+  });
+
+  renderHistory();
+}
+</script>
+</body>
+</html>
