@@ -126,7 +126,9 @@ function detectPlatform(raw) {
   // Direct video file (check first, any host)
   var fileMatch = path.match(/\.(mp4|webm|mov|m4v)$/i);
   if (fileMatch) {
-    var name = decodeURIComponent(path.split("/").pop() || "video." + fileMatch[1].toLowerCase());
+    var rawName = path.split("/").pop() || "video." + fileMatch[1].toLowerCase();
+    var name = rawName;
+    try { name = decodeURIComponent(rawName); } catch (e) { name = rawName; }
     return { platform: "direct", label: "File Langsung", kind: fileMatch[1].toLowerCase(), id: null, filename: name, url: u.href };
   }
 
@@ -149,7 +151,7 @@ function detectPlatform(raw) {
     var im = path.match(/^\/(reel|reels|p|tv)\/([\w-]+)/);
     return { platform: "instagram", label: "Instagram", kind: im ? im[1] : "page", id: im ? im[2] : null, url: u.href };
   }
-  if (host === "x.com" || host === "twitter.com" || host.endsWith(".twitter.com")) {
+  if (host === "x.com" || host.endsWith(".x.com") || host === "twitter.com" || host.endsWith(".twitter.com")) {
     var xm = path.match(/\/status\/(\d+)/);
     return { platform: "x", label: "X / Twitter", kind: xm ? "status" : "page", id: xm ? xm[1] : null, url: u.href };
   }
@@ -255,7 +257,11 @@ if (typeof document !== "undefined") {
   function downloadDirect(info) {
     setStatus("Mencoba mengunduh file...");
     fetch(info.url, { mode: "cors" }).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) {
+        var httpErr = new Error("HTTP " + res.status);
+        httpErr.httpStatus = res.status;
+        throw httpErr;
+      }
       return res.blob();
     }).then(function (blob) {
       var objUrl = URL.createObjectURL(blob);
@@ -264,9 +270,18 @@ if (typeof document !== "undefined") {
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(objUrl); }, 4000);
       setStatus("Unduhan dimulai. Cek folder unduhan kamu.");
-    }).catch(function () {
-      setStatus("Server file ini memblokir unduhan langsung dari browser (CORS). File dibuka di tab baru, lalu simpan manual: klik kanan pada video dan pilih Simpan video sebagai, atau tekan lama di HP.");
-      window.open(info.url, "_blank", "noopener");
+    }).catch(function (err) {
+      var msg;
+      if (err && err.httpStatus) {
+        msg = "Server file menjawab error HTTP " + err.httpStatus + ", jadi unduhan gagal. File mungkin sudah dipindah atau dihapus. File dibuka di tab baru supaya kamu bisa cek langsung.";
+      } else {
+        msg = "Unduhan langsung gagal karena koneksi bermasalah atau server file memblokir akses dari browser (CORS). File dibuka di tab baru, lalu simpan manual: klik kanan pada video dan pilih Simpan video sebagai, atau tekan lama di HP.";
+      }
+      var win = window.open(info.url, "_blank", "noopener");
+      if (!win) {
+        msg += " Tab baru juga diblokir browser (popup blocker). Izinkan popup untuk halaman ini lalu coba lagi, atau salin link file di atas pakai tombol Salin Link dan buka manual di tab baru.";
+      }
+      setStatus(msg);
     });
   }
 
